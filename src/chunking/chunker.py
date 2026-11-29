@@ -1,5 +1,5 @@
 
-
+"""Pick the right chunker for each file of the corpus."""
 from pathlib import Path
 from .markdown_chunker import chunk_markdown_file
 from .python_chunker import chunk_python_file
@@ -8,6 +8,19 @@ from tqdm import tqdm
 
 
 def call_right_chunker(root: Path, chunk_size: int) -> list[Chunk]:
+    """Chunk every .py, .md and .txt file found under a folder.
+
+    Python files go to the Python chunker, the others to the Markdown
+    chunker. A file that fails is reported and skipped, so one bad file
+    never stops the indexing.
+
+    Args:
+        root: Folder to scan recursively.
+        chunk_size: Maximum chunk length in characters.
+
+    Returns:
+        The chunks of all files, in the order the files were read.
+    """
     sfx = [".py", ".md", ".txt"]
     path_files = [path for path in root.rglob(
         "*") if path.suffix.lower() in sfx]

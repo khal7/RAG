@@ -1,45 +1,47 @@
-
+"""Save and load the chunks index (data/processed/chunks.json)."""
 import json
 from src.chunking.model import Chunk
 from pathlib import Path
+from src.retrieval.tokenizer import tokenize
+from rank_bm25 import BM25Okapi
 
 
 def load_chunks(path: Path) -> list[Chunk]:
+    """Load the saved chunks from a JSON file.
+
+    Args:
+        path: Path of the chunks JSON file.
+
+    Returns:
+        The chunks, rebuilt as Chunk objects in the saved order.
+    """
     with open(path, 'r', encoding="utf-8") as file:
         data = json.load(file)
     return [Chunk(**d) for d in data]
 
 
 def dump_chunks(chunks: list[Chunk], path: Path) -> None:
+    """Save chunks to a JSON file.
 
+    Args:
+        chunks: The chunks to save.
+        path: Path of the JSON file to write. Its folder must exist.
+    """
     with open(path, 'w', encoding='utf-8') as file:
         json.dump([c.model_dump() for c in chunks], file)
 
 
-# if __name__ == "__main__":
-#     start = time.time()
-#     p = Path("data/raw/vllm-0.10.1")
-#     chunks = call_right_chunker(p, 2000)
-#     corpus = [tokenize(c.content) for c in chunks]   # a list of word lists
+def build_bm25(chunks: list[Chunk]) -> BM25Okapi:
+    """Build the BM25 index used by every search command.
 
-#     print("time:", round(time.time() - start, 1), "seconds")
-#     bm25 = BM25Okapi(corpus)
+    Each chunk is represented by the words of its text plus the words
+    of its file path, so file names can match query words.
 
-#     query = "How to configure the OpenAI server?"
+    Args:
+        chunks: The chunks to index.
 
-#     Path("data/processed").mkdir(parents=True, exist_ok=True)
-#     path_dump_file = "data/processed/chunks.json"
-
-#     dump_chunks(path_dump_file)
-#     loaded_chunks = load_chunks(path_dump_file)
-#     for s in search("How to configure the OpenAI server?", bm25, chunks, 5):
-#         print(s)
-    # print(len(loaded_chunks))
-    # print(loaded_chunks[0].file_path)
-    # print(loaded_chunks == chunks)
-
-    # for i in top:
-    # 	c = chunks[i]
-    # 	print(round(scores[i], 2), c.file_path, c.char_start, c.char_end)
-    # 	print(repr(c.content[:100]))
-    # 	print("-" * 50)
+    Returns:
+        A BM25Okapi index whose scores follow the order of chunks.
+    """
+    return BM25Okapi([tokenize(c.content) + tokenize(c.file_path)
+                      for c in chunks])

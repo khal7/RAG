@@ -1,35 +1,30 @@
-
+"""Markdown and text chunker: cut files at headings, then by size."""
 from .model import Chunk
 from markdown_it import MarkdownIt
 from pathlib import Path
 from src.chunking.python_chunker import (
     split_class_or_function,
-    pieces_to_chunks
+    pieces_to_chunks,
+    get_offset
 )
-
-
-def find_python_files(root: Path) -> list[Path]:
-    paths = []
-    for file in root.rglob("*.py"):
-        paths.append(file)
-    return paths
-
-
-def get_offset(lines: list[str]) -> list[int]:
-
-    res: list[int] = []
-    previous = 0
-    for i in range(len(lines)):
-        res.append(previous)
-        previous += len(lines[i])
-    res.append(previous)
-    return res
 
 
 def chunk_markdown_file(
         file_path: Path,
         chunk_size: int = 2000) -> list[Chunk]:
+    """Cut a Markdown or text file into chunks with exact positions.
 
+    The file is cut at each heading. Small sections are merged while
+    they fit in chunk_size, and sections that are too big are split at
+    line ends. Every chunk is an exact copy of the file text.
+
+    Args:
+        file_path: Path of the file to chunk.
+        chunk_size: Maximum chunk length in characters.
+
+    Returns:
+        The chunks in file order, or an empty list for an empty file.
+    """
     chunks: list[str] = []
     with open(file_path, encoding="utf-8", newline="") as f:
         text = f.read()

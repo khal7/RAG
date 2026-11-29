@@ -1,4 +1,4 @@
-
+"""Qwen3-0.6B helpers: load the model and generate grounded answers."""
 from typing import Any
 from transformers import AutoTokenizer, AutoModelForCausalLM
 import re
@@ -14,19 +14,39 @@ SYSTEM_PROMPT = (
 
 
 def load_model() -> tuple[Any, Any]:
+    """Load the Qwen3-0.6B tokenizer and model.
 
+    This is slow, so call it once and reuse the result for every
+    question.
+
+    Returns:
+        A tuple (tokenizer, model).
+    """
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
     model = AutoModelForCausalLM.from_pretrained(MODEL_NAME)
 
     return (tokenizer, model)
 
-    # intpus = tokenizer(query + "\n" + "\n".join(top_chunks))
-    # model_result = model.generate(**inputs)
-
 
 def generate_answer(tokenizer: Any, model: Any,
                     question: str, top_chunks: list[str],
                     max_new_tokens: int = 256) -> str:
+    """Generate an answer to a question from the retrieved context.
+
+    The context chunks and the question are put in a chat prompt with
+    thinking mode disabled. Decoding is greedy, and any leftover
+    <think> block is removed from the output.
+
+    Args:
+        tokenizer: The Qwen tokenizer returned by load_model.
+        model: The Qwen model returned by load_model.
+        question: The question to answer.
+        top_chunks: Texts of the retrieved sources used as context.
+        max_new_tokens: Maximum number of tokens to generate.
+
+    Returns:
+        The answer text, stripped of surrounding whitespace.
+    """
     context = "\n\n---\n\n".join(top_chunks)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -47,13 +67,3 @@ def generate_answer(tokenizer: Any, model: Any,
     decode = re.sub(r"<think>.*?</think>", "", decode, flags=re.S)
 
     return decode.strip()
-
-
-if __name__ == "__main__":
-    # import time
-    # start = time.time()
-    # tokenizer, model = load_model()
-    # print("loaded in", round(time.time() - start, 1), "seconds")
-    tok, model = load_model()
-    print(generate_answer(tok, model, "What is the capital of France?",
-                          ["Paris is the capital of France."]))
